@@ -12,6 +12,7 @@ dist
 config.json
 .env*
 .aio
+*27200*.json
 
 # Adobe I/O console config
 console.json
@@ -27,6 +28,7 @@ junit.xml
 coverage
 .aws.tmp.creds.json
 .wskdebug.props.tmp
+.claude
 
 # Parcel
 .parcel-cache
