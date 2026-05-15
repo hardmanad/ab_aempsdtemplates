@@ -6,3 +6,17 @@ actions: actions
 web: web-src
 hooks:
   post-app-deploy: ./hooks/post-deploy.js
+runtimeManifest:
+  packages:
+    aempsdtemplates:
+      actions:
+        check-group:
+          function: actions/check-group/index.js
+          web: 'yes'
+          runtime: 'nodejs:18'
+          annotations:
+            require-adobe-auth: false
+          inputs:
+            UMAPI_CLIENT_ID: $UMAPI_CLIENT_ID
+            UMAPI_CLIENT_SECRET: $UMAPI_CLIENT_SECRET
+            UMAPI_ORG_ID: $UMAPI_ORG_ID

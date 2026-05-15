@@ -18,7 +18,9 @@ import {
   ProgressCircle,
 } from '@adobe/react-spectrum';
 import { extensionId } from './Constants';
-import { normalizeAssetId, destinationPathWithoutDam } from '../utils';
+import actionWebInvoke, { normalizeAssetId, destinationPathWithoutDam } from '../utils';
+
+const CHECK_GROUP_ACTION_URL = 'https://27200-aempsdtemplates-stage.adobeioruntime.net/api/v1/web/aempsdtemplates/check-group';
 
 const SUBMIT_URL = 'https://hook.fusion.adobe.com/pvnwf5siujmtfo8n9qtcdum0abbn7ral';
 
@@ -47,6 +49,42 @@ function isPsdTemplateFromMetadata(metadata) {
   return templateUse === 'psd_template';
 }
 
+const GROUP_CACHE_KEY = 'aempsdtemplates_group_check';
+const GROUP_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+
+function getCachedGroupCheck() {
+  try {
+    const raw = localStorage.getItem(GROUP_CACHE_KEY);
+    if (!raw) return null;
+    const cached = JSON.parse(raw);
+    if (Date.now() - cached.cachedAt > GROUP_CACHE_TTL_MS) {
+      localStorage.removeItem(GROUP_CACHE_KEY);
+      return null;
+    }
+    return cached;
+  } catch {
+    return null;
+  }
+}
+
+function setCachedGroupCheck(result) {
+  try {
+    localStorage.setItem(GROUP_CACHE_KEY, JSON.stringify({ ...result, cachedAt: Date.now() }));
+  } catch {}
+}
+
+function formatRetryAfter(seconds) {
+  if (seconds > 3600) {
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.ceil((seconds % 3600) / 60);
+    const hourStr = `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
+    if (minutes === 0) return hourStr;
+    return `${hourStr} ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
+  }
+  if (seconds > 60) return `${Math.ceil(seconds / 60)} minutes`;
+  return `${seconds} seconds`;
+}
+
 function Panel() {
   const [guestConnection, setGuestConnection] = useState(null);
   const [colorScheme, setColorScheme] = useState('light');
@@ -65,6 +103,8 @@ function Panel() {
   const [repositoryId, setRepositoryId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasAccess, setHasAccess] = useState(null);
+  const [retryAfter, setRetryAfter] = useState(null);
   const [isPsdTemplate, setIsPsdTemplate] = useState(null);
   const [selectorOpenFor, setSelectorOpenFor] = useState(null);
   const [selectorCurrentSelection, setSelectorCurrentSelection] = useState([]);
@@ -106,6 +146,38 @@ function Panel() {
             const key = await connection.host.auth.getApiKey();
             if (key) setApiKey(key);
           } catch (_) {}
+        }
+
+        // Group access check — use cached result if available, otherwise call UMAPI
+        if (!cancelled && imsInfo?.accessToken) {
+          const cached = getCachedGroupCheck();
+          if (cached) {
+            console.log('[aempsdtemplates] UMAPI group check (cached):', cached);
+            if (!cancelled) setHasAccess(cached.hasAccess === true);
+          } else {
+            try {
+              const result = await actionWebInvoke(
+                CHECK_GROUP_ACTION_URL,
+                {},
+                { userToken: imsInfo.accessToken }
+              );
+              console.log('[aempsdtemplates] UMAPI group check result:', result);
+              if (!cancelled) {
+                if (result?.rateLimited === true) {
+                  setRetryAfter(result.retryAfter ?? 60);
+                  setHasAccess(false);
+                } else {
+                  setCachedGroupCheck(result);
+                  setHasAccess(result?.hasAccess === true);
+                }
+              }
+            } catch (err) {
+              console.log('[aempsdtemplates] UMAPI group check error:', err);
+              if (!cancelled) setHasAccess(false);
+            }
+          }
+        } else {
+          if (!cancelled) setHasAccess(false);
         }
 
         // PSD template check: POST to Fusion webhook; response is either [{ response: "<JSON string>" }] or direct { "urn:aaid:aem:...": { "xmp:TemplateUse": "psd_template", ... } }
@@ -294,11 +366,31 @@ function Panel() {
     if (selectorContainerRef.current) selectorContainerRef.current.innerHTML = '';
   }
 
-  if (isLoading || isPsdTemplate === null) {
+  if (isLoading || hasAccess === null || isPsdTemplate === null) {
     return (
       <Provider theme={defaultTheme} colorScheme={colorScheme}>
         <View padding="size-200" alignItems="center" justifyContent="center" minHeight="size-2000">
           <ProgressCircle aria-label="Checking asset…" isIndeterminate size="L" />
+        </View>
+      </Provider>
+    );
+  }
+
+  if (retryAfter !== null) {
+    return (
+      <Provider theme={defaultTheme} colorScheme={colorScheme}>
+        <View padding="size-200">
+          <Text>The User Management API request was rate limited. Please refresh the page and try again in {formatRetryAfter(retryAfter)}.</Text>
+        </View>
+      </Provider>
+    );
+  }
+
+  if (hasAccess === false) {
+    return (
+      <Provider theme={defaultTheme} colorScheme={colorScheme}>
+        <View padding="size-200">
+          <Text>You do not have access to this extension. Please contact your administrator to be added to the PSD_Templates group.</Text>
         </View>
       </Provider>
     );
