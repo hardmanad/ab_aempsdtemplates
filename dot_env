@@ -6,3 +6,8 @@ AIO_runtime_namespace=
 AIO_runtime_apihost=
 ## Adobe I/O Console service account credentials (JWT) Api Key
 SERVICE_API_KEY=
+
+## UMAPI Service Account (OAuth Server-to-Server) — used by the check-group Runtime action
+UMAPI_CLIENT_ID=
+UMAPI_CLIENT_SECRET=
+UMAPI_ORG_ID=
