@@ -1,0 +1,32 @@
+{
+  "project": {
+    "id": "<project-id — numeric ID from the Developer Console project overview>",
+    "name": "<project-name — slug used in runtime namespace, e.g. aempsdtemplates>",
+    "title": "<project-title — human-readable display name>",
+    "org": {
+      "id": "<org-id — numeric IMS org ID, e.g. 27200>",
+      "name": "<org-name — display name of your Adobe org>",
+      "ims_org_id": "<ims-org-id — format: hex@AdobeOrg, e.g. 33C1401053CF76370A490D4C@AdobeOrg>"
+    },
+    "workspace": {
+      "id": "<workspace-id — numeric ID from the Developer Console workspace overview>",
+      "name": "<workspace-name — e.g. Stage or Production>",
+      "title": "<workspace-title — display name, e.g. Stage>",
+      "action_url": "<action-url — runtime actions base URL, e.g. https://27200-myproject-stage.adobeioruntime.net>",
+      "app_url": "<app-url — static app base URL, e.g. https://27200-myproject-stage.adobeio-static.net>",
+      "details": {
+        "credentials": [],
+        "services": [],
+        "events": {
+          "registrations": []
+        },
+        "mesh": {}
+      },
+      "log_forwarding": {
+        "new_relic": {
+          "base_uri": "<new-relic-base-uri — leave empty if not using New Relic log forwarding>"
+        }
+      }
+    }
+  }
+}
