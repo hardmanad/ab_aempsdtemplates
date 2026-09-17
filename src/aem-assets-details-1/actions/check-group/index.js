@@ -33,50 +33,34 @@ function umapiSeg(str) {
   return encodeURIComponent(str).replace(/%40/g, '@');
 }
 
-// Lists members of REQUIRED_GROUP (paginated) and checks if email is present.
-// UMAPI v2 has no single-user GET; the correct endpoint is /users/{org}/{page}/{group}.
+// Fetches the user's profile (including group memberships) and checks for REQUIRED_GROUP.
 async function checkGroupMembership(serviceToken, clientId, orgId, email) {
-  const emailLower = email.toLowerCase();
-  let page = 0;
+  const url = `https://usermanagement.adobe.io/v2/usermanagement/organizations/${umapiSeg(orgId)}/users/${umapiSeg(email)}`;
+  const res = await fetch(url, {
+    headers: {
+      Authorization: `Bearer ${serviceToken}`,
+      'x-api-key': clientId,
+    },
+  });
 
-  while (true) {
-    const url = `https://usermanagement.adobe.io/v2/usermanagement/users/${umapiSeg(orgId)}/${page}/${umapiSeg(REQUIRED_GROUP)}`;
-    const res = await fetch(url, {
-      headers: {
-        Authorization: `Bearer ${serviceToken}`,
-        'x-api-key': clientId,
-      },
-    });
+  const body = await res.text();
 
-    const body = await res.text();
-
-    if (res.status === 429) {
-      const retryAfter = parseInt(res.headers.get('Retry-After') || '60', 10);
-      return { rateLimited: true, retryAfter, hasAccess: false };
-    }
-    if (res.status === 404) {
-      return { hasAccess: false, note: `Group "${REQUIRED_GROUP}" not found`, email };
-    }
-    if (!res.ok) {
-      throw new Error(`UMAPI request failed: ${res.status} | url: ${url} | body: ${body}`);
-    }
-
-    const data = JSON.parse(body);
-    const users = Array.isArray(data.users) ? data.users : [];
-
-    const matchedUser = users.find(
-      (u) => (u.email || '').toLowerCase() === emailLower
-    );
-    if (matchedUser) {
-      return { hasAccess: true, email, allGroups: matchedUser.groups || [] };
-    }
-
-    if (data.lastPage !== false) {
-      return { hasAccess: false, note: `User not found in group "${REQUIRED_GROUP}"`, email };
-    }
-
-    page++;
+  if (res.status === 429) {
+    const retryAfter = parseInt(res.headers.get('Retry-After') || '60', 10);
+    return { rateLimited: true, retryAfter, hasAccess: false };
   }
+  if (res.status === 404) {
+    return { hasAccess: false, note: `User not found in organization`, email };
+  }
+  if (!res.ok) {
+    throw new Error(`UMAPI request failed: ${res.status} | url: ${url} | body: ${body}`);
+  }
+
+  const data = JSON.parse(body);
+  const allGroups = Array.isArray(data.user?.groups) ? data.user.groups : [];
+  const hasAccess = allGroups.includes(REQUIRED_GROUP);
+
+  return { hasAccess, email, allGroups };
 }
 
 async function main(params) {

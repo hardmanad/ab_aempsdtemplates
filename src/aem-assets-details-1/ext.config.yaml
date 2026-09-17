@@ -13,7 +13,7 @@ runtimeManifest:
         check-group:
           function: actions/check-group/index.js
           web: 'yes'
-          runtime: 'nodejs:18'
+          runtime: 'nodejs:22'
           annotations:
             require-adobe-auth: false
           inputs:
