@@ -2,6 +2,15 @@
 
 Welcome to my Adobe I/O Application!
 
+## What does this app do?
+
+This project implements the **PSD Template Customizer**, an AEM Assets
+details-panel extension that lets approved users generate custom renditions
+from PSD templates using the Photoshop API. See
+[`docs/PSD-TEMPLATE-CUSTOMIZER.md`](docs/PSD-TEMPLATE-CUSTOMIZER.md) for the
+full walkthrough, including the group-membership and asset-eligibility checks
+and the render/submission pipeline.
+
 ## Setup
 
 - Populate the `.env` file in the project root and fill it as shown [below](#env)
